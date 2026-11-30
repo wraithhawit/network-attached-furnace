@@ -1,22 +1,33 @@
 # Network Attached Furnace (NAF)
 
-A planned Minecraft mod for **NeoForge 1.21.1**: a single network-attached smelting block for **Applied Energistics 2** and **Refined Storage 2**. It holds up to **576 installed furnaces** (vanilla, Iron Furnaces tiers including the Allthemodium family and Rainbow, and Mystical Agriculture upgrade items), smelts in aggregate without simulating individual furnaces, and is driven entirely by network autocrafting and stock maintenance.
+Network-powered smelting for Minecraft 1.21.1 and NeoForge. Install up to 576 furnaces in one block and supply processing patterns from Applied Energistics 2 or Refined Storage 2. NAF smelts the ingredients using network power and returns the results to network storage.
 
-**Status:** Phase 1 AE2 prototype verified in ATM10 with the alpha 2 smoke-test JAR. The full pack launched, the in-game AE2 smoke tests passed, and an in-flight smelt resumed successfully after a server restart.
+**Target pack:** All the Mods 10 (ATM10). NAF supports AE2 19.2.17–19.2.x and pins RS2 to 2.0.9 for in-flight task persistence. Each network mod is optional. See the [design and roadmap](NAF_Design.md) for furnace rates and integration details.
 
-- [Design specification and feasibility notes](NAF_Design.md)
+## Use
 
-Target modpack: All the Mods 10 (ATM10).
+1. Build with Java 21 and `./gradlew build`. Install the latest NAF JAR from `build/libs/` on the client and server.
+2. Place the NAF and connect it to a powered AE2 or RS2 network. AE2 needs a free channel. Connecting both networks pauses the NAF and shows a conflict in the Status tab.
+3. Use the block to open its menu. Add furnaces in the **Furnaces** tab and encoded smelting patterns in **Patterns**. You can also right-click the block with a furnace or pattern in hand. Sneak-use with an empty hand removes an installed pattern or furnace.
+4. Request an item through the network. For automatic refills, select an installed pattern in **Stock** and set a minimum and a target. A minimum of zero disables refills. Pattern automation exposes the first page to hoppers and pipes.
+5. Use the side buttons to change scheduler and redstone mode. The **Status** tab shows the selected network, in-flight items, estimated throughput at full power, and current energy demand and draw.
 
-## Phase 1 AE2 prototype
+## ATM10 smoke tests
 
-The prototype accepts one vanilla furnace and one AE2 processing pattern with a single smeltable input item. The block uses the vanilla furnace model during testing. Use a disposable creative world with AE2 installed.
+Alpha 2 passed an ATM10 launch, AE2 processing, and an in-flight server restart. Alpha 4 returned exactly two raw iron when broken mid-smelt and two ingots when broken with output held.
 
-1. Build with Java 21 and `./gradlew build`. Install the JAR from `build/libs/` in the test instance.
-2. Run `/give @s naf:network_attached_furnace`, place the block, and cable it to a powered AE2 grid with a crafting CPU, pattern terminal, and item storage. Right-click the block with a vanilla furnace to install it.
-3. Encode a processing pattern for one raw iron into one iron ingot and right-click the block with the encoded pattern. Open the block with an empty hand to see its status. Sneak-right-click with an empty hand to remove the pattern first, then the furnace once idle.
-4. Put one raw iron in network storage and request one iron ingot. Confirm the CPU finishes and exactly one ingot comes back to the requester or grid. With several raw iron in storage, request several ingots to exercise successive pushes while the provider is busy.
-5. During another smelt, disconnect the grid power. Confirm the block retains its progress. Restore power and confirm it finishes with exactly one ingot. Repeat across a world save and reload.
-6. For a blocked output, fill or partition network storage so it cannot take iron ingots. Cancel the CPU job once the NAF shows smelting, so the CPU does not claim the finished ingot before storage. Confirm the block reports that it is waiting to return output. Free storage space and confirm one ingot appears, the block returns to idle, and it can accept a new request.
+Alpha 5 passed the ATM10 client and server smoke list. On ATM10 8.6, alpha 6 passed the AE2 limited-power check with one NAF and with two sharing a grid. Each run delivered exactly 32 ingots in 118 seconds, and the grid stayed online in every sample. The full-power two-ingot checks also passed on AE2 and RS2. In the RS2 limited-power run at 240 FE/t of supply, the grid stayed usable after the controller buffer drained and the 64-ingot craft completed with exact counts.
 
-Phase 1 uses a single in-flight smelt. The aggregated furnace engine, RS2 adapter, and stock maintenance are later roadmap items.
+Use a disposable world or a copy of the server world for testing. Use a pickaxe for survival break tests and disable any temporary NAF pickaxe-tag datapack.
+
+- **AE2 throughput and restart.** Run a two-ingot request on two vanilla furnaces. Use a CPU with a co-processor for same-tick handoff. Repeat across a power cut and restart, then block output and verify the exact returned counts.
+- **AE2 under limited power.** Run a smelting job with a nearly empty buffer and a fueled vibration chamber that covers idle usage but falls short of NAF demand. Verify the terminal stays online, actual draw falls below demand, and the job delivers the exact count. Repeat with two loaded NAFs on the same grid.
+- **Held work and switching.** Start a craft, disconnect its network and connect the other family. Check that Status asks for the original family, progress and counts stay fixed, and the new network receives no patterns. Reconnect the original network and verify exact completion. Repeat in both directions and across a restart. Connect both networks at once and check for a conflict.
+- **Short recipes.** With one Awakened Supremium Upgrade and enough queued inputs and power, check that a 100-tick smelting recipe yields two items per tick. Interrupt with storage full and account for both pending output and remaining inputs.
+- **Inventory and controls.** Open all four tabs. Add a multi-input pattern, a duplicate on another page, and a stock rule. Check that the duplicate gets marked and the rule refills to its target. Cycle the redstone and scheduler controls, then save and reopen the world.
+- **Break recovery.** Break during smelting and while output is held. Check the NAF block, installed items, and exact raw or finished counts. On RS2, also check that any inputs still reserved in the task return to storage or drop. If a non-item resource cannot return, use its recovery capsule on a NAF connected to RS2.
+
+## Operator commands
+
+- `/naf debug <x y z>` reports network, pause reason, power demand and draw, rated capacity, work items and held output in one line.
+- `/naf return-work <x y z>` cancels local RS2 tasks and returns their resources, or returns held AE2 work. Reconnect the owning grid first. For AE2, cancel the abandoned request at the CPU before returning its inputs.

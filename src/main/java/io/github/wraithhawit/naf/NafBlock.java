@@ -2,9 +2,11 @@ package io.github.wraithhawit.naf;
 
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -64,7 +66,8 @@ final class NafBlock extends BaseEntityBlock {
             if (player.isShiftKeyDown() && player.getMainHandItem().isEmpty()) {
                 furnace.removeInstalledItem(player);
             } else {
-                furnace.showStatus(player);
+                player.openMenu(new SimpleMenuProvider((id, inventory, actor) -> new NafMenu(id, inventory, furnace),
+                        Component.translatable(getDescriptionId())));
             }
         }
         return InteractionResult.sidedSuccess(level.isClientSide);

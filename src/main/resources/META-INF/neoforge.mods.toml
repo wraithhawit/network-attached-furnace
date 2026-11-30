@@ -6,7 +6,7 @@ license = "All Rights Reserved"
 modId = "naf"
 version = "${file.jarVersion}"
 displayName = "Network Attached Furnace"
-description = "A grid-powered AE2 smelting provider."
+description = "A grid-powered AE2 or Refined Storage smelting provider."
 
 [[dependencies.naf]]
 modId = "neoforge"
@@ -24,7 +24,14 @@ side = "BOTH"
 
 [[dependencies.naf]]
 modId = "ae2"
-type = "required"
+type = "optional"
 versionRange = "[19.2.17,19.3)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.naf]]
+modId = "refinedstorage"
+type = "optional"
+versionRange = "[2.0.9]"
 ordering = "AFTER"
 side = "BOTH"

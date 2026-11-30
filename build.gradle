@@ -4,16 +4,22 @@ plugins {
 }
 
 group = 'io.github.wraithhawit'
-version = '0.1.0-alpha.2'
+version = '0.1.0-alpha.7'
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
 repositories {
     mavenCentral()
+    maven {
+        url = 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
+    }
 }
 
 dependencies {
     implementation 'org.appliedenergistics:appliedenergistics2:19.2.17'
+    compileOnly 'maven.modrinth:refined-storage:lHHiI26k'
+    compileOnly 'org.apiguardian:apiguardian-api:1.1.2'
 }
 
 neoForge {

@@ -1,6 +1,6 @@
 # Network Attached Furnace (NAF): Design
 
-> **Status:** design complete, feasibility research done, no code yet. Numbers and API behaviour below come from reading the pinned upstream source and jars. They have not been tested in game.
+> **Status:** Alpha 5 implements the aggregated furnace engine, the AE2 and RS2 adapters, stock rules, and the four-tab menu. See the README for in-game coverage and remaining ATM10 checks.
 
 ## What it is
 
@@ -43,7 +43,7 @@ Under the hood the NAF doesn't simulate 576 furnaces. It adds up what the instal
 
 **On RS2** the NAF connects on all sides, and cables touching it **join one network** through it, like any other RS2 device.
 
-**Switching networks.** If you move a NAF from an AE2 network to an RS2 one (or back), it safely cancels and reconciles the old network's crafting jobs. Unused ingredients and finished results go back where possible. Anything that can't be returned is held safely, never voided, and nothing is duplicated.
+**Switching networks.** A NAF with accepted inputs, unfinished smelts, held output or an RS2 task waits for the network family that owns the work. Status names that family. Reconnect it to resume the job. Once the work has cleared, the NAF can serve the other network.
 
 ## 2. Furnaces
 
@@ -82,11 +82,11 @@ All figures are for a normal 200-tick smelting recipe. Recipes with other cook t
 
 These use the Iron Furnaces defaults that ATM10 ships with, from `ironfurnaces-common.toml` and the mod's factory-mode logic. The NAF uses Iron Furnaces' *numbers* only and copies none of its code.
 
-**Mystical Agriculture.** In Minecraft 1.21, Mystical Agriculture has a single Essence Furnace whose speed comes from the upgrade item placed in it. The NAF skips the furnace block itself: **each machine upgrade item counts as one furnace**. The base Essence Furnace can't be installed. Each smelts one item at a time.
+**Mystical Agriculture.** In Minecraft 1.21, Mystical Agriculture has a single Essence Furnace whose speed comes from the upgrade item placed in it. NAF accepts the machine upgrade items. Each upgrade counts as one furnace. The NAF applies the exact time multiplier to the recipe. An effective duration of 0.5 ticks produces two items per tick with enough queued inputs and power. Fractional work carries across ticks.
 
 | Upgrade item | Ticks per item | Items/tick (per item) | FE/t (per item) |
 |---|---|---|---|
-| Inferium Upgrade | 166 | 0.006 | 40 |
+| Inferium Upgrade | 166.6 | 0.006 | 40 |
 | Prudentium Upgrade | 125 | 0.008 | 80 |
 | Tertium Upgrade | 80 | 0.0125 | 120 |
 | Imperium Upgrade | 25 | 0.04 | 320 |
@@ -100,11 +100,11 @@ Values come from Mystical Agriculture's own tier multipliers: a base of 200 tick
 **The NAF runs on network power**, like any other AE2 or RS2 device. It doesn't take FE from cables and has no energy buffer of its own. *Why:* it's a network machine, so it should be powered the way the rest of the network is.
 
 - It has a small fixed upkeep like other devices, and draws smelting power **on demand** for whatever is actually smelting. Idle or paused, it draws no smelting power.
-- If the network can't supply everything the NAF wants, smelting **slows down in proportion** instead of stopping.
+- Smelting advances in proportion to the power drawn. With no smelting power available, progress pauses.
 - Partial smelting progress is kept through power loss, server restarts and chunk unloads.
-- On AE2, power is converted at the network's FE ratio. In ATM10 that's 2 FE = 1 AE.
+- On AE2, NAF leaves up to 40 ticks of idle energy for devices and channels between bursts of generation. On small grids, the reserve shrinks to leave room for smelting when the buffer is full. NAFs on the same grid each check the remaining power before drawing. Power is converted at the network's FE ratio. In ATM10 that's 2 FE = 1 AE.
 
-> ⚠️ **There is no reserve rule.** A heavily loaded NAF takes as much power as the network can give. If that leaves the network unable to pay its other devices, **AE2 and RS2 take the whole network offline**, as they normally do. For scale, 576 Netherite furnaces want about 2.8 million FE/t, while an ATM10 RS2 controller holds 50,000 FE in total. This is a deliberate choice: size your power to your NAF. The Status tab shows demand, draw and this risk.
+> **RS2 power limits.** NAF draws up to what RS2 can supply. With 240 FE/t of input and a drained controller buffer, the ATM10 alpha 6 test observed about 201 FE/t of NAF draw. The grid stayed usable and the job completed at reduced speed. Behaviour with less supply is still open. The Status tab shows demand and actual draw.
 
 ## 4. Patterns
 
@@ -191,9 +191,9 @@ AE2 and RS2 are each optional: the NAF works with either one installed. Iron Fur
 ## 11. Known limits and open questions
 
 - **AE2 throughput depends on your CPUs.** Until the fast-path module exists, an AE2 crafting CPU hands over at most (co-processors + 1) pattern iterations per tick. Big NAFs need big CPUs.
-- **Draining the network is possible** (see [Power](#3-power)). That's intended, not a bug.
-- **RS2 task saving and break recovery** is the main unresolved technical question. RS2 stores crafting tasks on the device that owns the pattern, and its public API has no supported way to save and restore those tasks or take over their held items. RS2's own devices do this through internal code. A public-API approach (cancel the task and collect what it returns) looks promising but hasn't been proven. If internal code turns out to be unavoidable, that needs a design decision.
-- **Very fast recipes:** Mystical Agriculture's speed maths can round a short recipe down to 0 ticks. How the engine treats that is still to be pinned down.
+- **AE2 power reserve.** The reserve covers the local grid's idle cost. Active devices can still compete for the available energy. See [Power](#3-power).
+- **RS2 task snapshots are version-pinned.** The RS2 2.0.9 adapter uses its native task snapshot codec to restore in-flight tasks. On break, it tries returning task-held resources to RS2, drops leftover items, and puts leftover non-item resources in a recovery capsule. The capsule can be used on an RS2-connected NAF.
+- **AE2 task cancellation.** AE2's provider handoff gives NAF the inputs and pattern. Cancel an abandoned job at the original CPU, then use the operator command to return held work while the original grid is connected.
 - **Automating the pattern inventory:** an inventory that grows without limit doesn't fit neatly into Minecraft's fixed-slot item handling, so pipes and hoppers may see a fixed window.
 
 ## 12. Roadmap
@@ -203,8 +203,7 @@ AE2 and RS2 are each optional: the NAF works with either one installed. Iron Fur
 | 0. Feasibility ✅ | Pin versions, read the AE2/RS2/furnace sources, settle the design. |
 | 1. AE2 proof of concept | One NAF, one vanilla furnace, one player pattern, network power: an AE2 crafting job completes with correct item counts, including retry and full-storage cases. |
 | 2. Aggregated engine | All 576 slots, mixed tiers, power throttling, progress saving, and step one of the batching approach. |
-| 3. Networks and lifecycle | RS2 support, channel relay and RS2 joining, conflict detection, switching, breaking, unload/reload and item recovery. |
-| 4. Scheduling and stock | The three scheduler modes, autocraft priority, stock maintenance, duplicates, partial batches. |
-| 5. Interface and automation | All four tabs, status and drain reporting, side buttons, pattern automation. |
-| 6. Benchmark and release | Stress tests at 1/64/576 furnaces, many patterns, multiple NAFs, outages and restarts, all with no-loss checks. |
+| 3. Networks, lifecycle, scheduling and stock | RS2 support, AE2 channel relay, RS2 cable joining, network conflicts and switching, breaking, unload/reload, and item recovery. Add the three scheduler modes, autocraft priority, stock maintenance, duplicate handling, and partial batches. |
+| 4. Interface and automation | All four tabs, status and drain reporting, side buttons, pattern automation. |
+| 5. Benchmark and release | Stress tests at 1/64/576 furnaces, many patterns, multiple NAFs, outages and restarts, all with no-loss checks. |
 | Later | The optional version-locked fast-path batching module. |
