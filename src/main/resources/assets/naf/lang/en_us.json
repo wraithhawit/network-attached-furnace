@@ -1,0 +1,14 @@
+{
+  "block.naf.network_attached_furnace": "Network Attached Furnace",
+  "message.naf.status": "Grid: %s | Furnace: %s | Pattern: %s | Work: %s",
+  "message.naf.online": "online",
+  "message.naf.offline": "offline",
+  "message.naf.installed": "installed",
+  "message.naf.empty": "empty",
+  "message.naf.idle": "idle",
+  "message.naf.smelting": "smelting (%s%%)",
+  "message.naf.waiting": "waiting to return output",
+  "message.naf.slot_full": "That slot is occupied. Sneak-use with an empty hand to remove the pattern or furnace.",
+  "message.naf.busy": "The furnace is processing a job or holding its output.",
+  "message.naf.invalid_pattern": "Use an AE2 processing pattern with one smeltable item as its input."
+}

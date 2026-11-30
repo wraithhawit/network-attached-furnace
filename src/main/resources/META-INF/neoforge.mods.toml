@@ -1,0 +1,30 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "All Rights Reserved"
+
+[[mods]]
+modId = "naf"
+version = "${file.jarVersion}"
+displayName = "Network Attached Furnace"
+description = "A grid-powered AE2 smelting provider."
+
+[[dependencies.naf]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1.249,21.2)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.naf]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1,1.21.2)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.naf]]
+modId = "ae2"
+type = "required"
+versionRange = "[19.2.17,19.3)"
+ordering = "AFTER"
+side = "BOTH"
