@@ -31,3 +31,7 @@ Use a disposable world or a copy of the server world for testing. Use a pickaxe 
 
 - `/naf debug <x y z>` reports network, pause reason, power demand and draw, rated capacity, work items and held output in one line.
 - `/naf return-work <x y z>` cancels local RS2 tasks and returns their resources, or returns held AE2 work. Reconnect the owning grid first. For AE2, cancel the abandoned request at the CPU before returning its inputs.
+
+## Block art
+
+The [approved NAF textures](art/naf) include RS blue and AE2 purple fronts for idle and smelting, plus animated sides and top. The [preview](art/naf/preview.gif) shows the 7.2-second rainbow cycle. Each frame uses a 16×16 texel grid. The textures are staged for integration in a future alpha. Alpha 7 uses the vanilla furnace model.
