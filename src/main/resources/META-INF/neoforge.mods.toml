@@ -1,6 +1,6 @@
 modLoader = "javafml"
 loaderVersion = "[4,)"
-license = "All Rights Reserved"
+license = "MPL-2.0 (source) / see META-INF/OFFICIAL-JAR-TERMS.md (official JAR)"
 
 [[mods]]
 modId = "naf"

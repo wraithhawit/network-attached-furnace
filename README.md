@@ -48,3 +48,9 @@ Use a disposable world or a copy of the server world for testing. Use a pickaxe 
 ## Block art
 
 The [approved NAF textures](art/naf) include RS blue and AE2 purple fronts for idle and smelting, plus animated sides and top. The [preview](art/naf/preview.gif) shows the 7.2-second rainbow cycle. Each frame uses a 16×16 texel grid. The block uses the connected network's colors and faces the player on placement.
+
+## License
+
+The source code in this repository is licensed under the [Mozilla Public License, version 2.0](LICENSE).
+
+The [official JAR terms](OFFICIAL-JAR-TERMS.md) allow use and modpack manifest references. Rehosting or bundling the official JAR requires permission.
