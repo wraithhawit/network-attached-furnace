@@ -57,7 +57,7 @@ final class NafMenu extends AbstractContainerMenu {
     private static final int PLAYER_START = PATTERN_START + NafPatternInventory.PAGE_SIZE;
 
     private final NafBlockEntity block;
-    private final IItemHandler furnaces;
+    private final NafFurnaceInventory furnaces;
     private final IItemHandler patterns;
     private final ContainerData data;
     private int tab = FURNACES;
@@ -308,8 +308,10 @@ final class NafMenu extends AbstractContainerMenu {
             if (!moveItemStackTo(remaining, PLAYER_START, slots.size(), true)) {
                 return ItemStack.EMPTY;
             }
-        } else if (tab == FURNACES || tab == PATTERNS) {
-            var destination = tab == FURNACES ? furnaces : patterns;
+        } else if (tab == FURNACES) {
+            remaining = furnaces.insertStack(remaining);
+        } else if (tab == PATTERNS) {
+            var destination = patterns;
             for (int pass = 0; pass < 2 && !remaining.isEmpty(); pass++) {
                 for (int slot = 0; slot < destination.getSlots() && !remaining.isEmpty(); slot++) {
                     if (destination.getStackInSlot(slot).isEmpty() == (pass == 1)) {

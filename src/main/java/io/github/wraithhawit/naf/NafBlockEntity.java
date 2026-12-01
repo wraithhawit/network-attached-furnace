@@ -3,6 +3,7 @@ package io.github.wraithhawit.naf;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.UUID;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -131,12 +132,28 @@ final class NafBlockEntity extends BlockEntity {
     }
 
     boolean canAccept(NafNetwork family) {
+        return freeAutocraftCapacity(family, Integer.MAX_VALUE) > 0;
+    }
+
+    int freeAutocraftCapacity(NafNetwork family, int recipeTicks) {
+        if (!isOnline() || !advertises(family)) {
+            return 0;
+        }
         var work = family == NafNetwork.AE2 ? this.work : rsWork;
-        return isOnline() && advertises(family)
-                && work.activeAutocraftCapacity() < furnaces.capacity().queueCapacity(work.shortestDuration(true), 1);
+        int shortest = Math.min(recipeTicks, work.shortestDuration(true));
+        return Math.max(0, furnaces.capacity().queueCapacity(shortest, 1) - work.activeAutocraftCapacity());
+    }
+
+    int recipeTicks(ItemStack stack) {
+        var recipe = recipe(stack);
+        return recipe == null ? Integer.MAX_VALUE : Math.max(1, recipe.value().getCookingTime());
     }
 
     boolean accept(NafNetwork family, List<CountedInput> inputs, boolean execute) {
+        return accept(family, inputs, execute, null);
+    }
+
+    boolean accept(NafNetwork family, List<CountedInput> inputs, boolean execute, UUID rs2Task) {
         if (!canAccept(family)) {
             return false;
         }
@@ -146,7 +163,7 @@ final class NafBlockEntity extends BlockEntity {
             return false;
         }
         if (execute) {
-            enqueue(work, smelts, 1, false);
+            enqueue(work, smelts, 1, false, rs2Task);
         }
         return true;
     }
@@ -188,8 +205,10 @@ final class NafBlockEntity extends BlockEntity {
             useRecovery(player, stack);
             return;
         }
+        int installed = 1;
         if (NafFurnaceInventory.accepts(stack)) {
-            if (!furnaces.insertOne(stack)) {
+            installed = stack.getCount() - furnaces.insertStack(stack).getCount();
+            if (installed == 0) {
                 tell(player, "slot_full");
                 return;
             }
@@ -205,7 +224,7 @@ final class NafBlockEntity extends BlockEntity {
             }
         }
         if (!player.getAbilities().instabuild) {
-            stack.shrink(1);
+            stack.shrink(installed);
         }
         showStatus(player);
     }
@@ -303,6 +322,14 @@ final class NafBlockEntity extends BlockEntity {
         return work.heldOutput() + rsWork.heldOutput();
     }
 
+    int heldRs2Tasks() {
+        return rs2 == null ? savedRs2Tasks.size() : rs2.heldTaskCount();
+    }
+
+    int servingRs2Tasks() {
+        return rsWork.rs2Tasks().size();
+    }
+
     String pauseReason() {
         NafNetwork held = switchBlocker();
         if (held != NafNetwork.NONE) {
@@ -330,6 +357,7 @@ final class NafBlockEntity extends BlockEntity {
         if (network == NafNetwork.AE2 && !work.isEmpty()) {
             returnAeWork = true;
         } else if (network == NafNetwork.RS2 && (!rsWork.isEmpty() || rs2.hasTasks())) {
+            rs2.cancelDispatchedTasks(rsWork.rs2Tasks(), false);
             rs2.cancelTasks();
             returnRsWork = true;
         } else {
@@ -383,9 +411,9 @@ final class NafBlockEntity extends BlockEntity {
         return smelts;
     }
 
-    private void enqueue(NafSmeltingWork target, List<PreparedSmelt> smelts, int iterations, boolean stock) {
+    private void enqueue(NafSmeltingWork target, List<PreparedSmelt> smelts, int iterations, boolean stock, UUID rs2Task) {
         for (PreparedSmelt smelt : smelts) {
-            target.enqueue(smelt.input(), smelt.result(), Math.max(1, smelt.ticks()), iterations * smelt.count(), stock);
+            target.enqueue(smelt.input(), smelt.result(), Math.max(1, smelt.ticks()), iterations * smelt.count(), stock, rs2Task);
         }
         setChanged();
     }
@@ -507,7 +535,7 @@ final class NafBlockEntity extends BlockEntity {
                 return;
             }
         }
-        enqueue(work, smelts, iterations, true);
+        enqueue(work, smelts, iterations, true, null);
     }
 
     private void returnUncommitted(StorageAccess storage, ItemStack item, long amount) {
@@ -634,15 +662,16 @@ final class NafBlockEntity extends BlockEntity {
         for (int slot = 0; slot < patterns.getSlots(); slot++) {
             dropItem(patterns.getStackInSlot(slot));
         }
-        work.dropContents(this::dropItem);
-        rsWork.dropContents(this::dropItem);
         if (rs2 != null) {
+            rs2.cancelDispatchedTasks(rsWork.rs2Tasks(), true);
             rs2.recoverOnBreak();
         } else if (!savedRs2Tasks.isEmpty()) {
             CompoundTag recovery = new CompoundTag();
             recovery.put("tasks", savedRs2Tasks.copy());
             dropRecovery(recovery);
         }
+        work.dropContents(this::dropItem);
+        rsWork.dropContents(this::dropItem);
     }
 
     void dropItem(ItemStack stack) {

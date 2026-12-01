@@ -8,6 +8,10 @@ version = "${file.jarVersion}"
 displayName = "Network Attached Furnace"
 description = "A grid-powered AE2 or Refined Storage smelting provider."
 
+[[mixins]]
+config = "naf.rs2.mixins.json"
+requiredMods = ["refinedstorage"]
+
 [[dependencies.naf]]
 modId = "neoforge"
 type = "required"

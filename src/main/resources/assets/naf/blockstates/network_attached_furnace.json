@@ -1,1 +1,64 @@
-{"variants":{"":{"model":"minecraft:block/furnace"}}}
+{
+  "variants": {
+    "facing=north,lit=false,rs2=false": {
+      "model": "naf:block/network_attached_furnace_ae2"
+    },
+    "facing=east,lit=false,rs2=false": {
+      "model": "naf:block/network_attached_furnace_ae2",
+      "y": 90
+    },
+    "facing=south,lit=false,rs2=false": {
+      "model": "naf:block/network_attached_furnace_ae2",
+      "y": 180
+    },
+    "facing=west,lit=false,rs2=false": {
+      "model": "naf:block/network_attached_furnace_ae2",
+      "y": 270
+    },
+    "facing=north,lit=true,rs2=false": {
+      "model": "naf:block/network_attached_furnace_ae2_on"
+    },
+    "facing=east,lit=true,rs2=false": {
+      "model": "naf:block/network_attached_furnace_ae2_on",
+      "y": 90
+    },
+    "facing=south,lit=true,rs2=false": {
+      "model": "naf:block/network_attached_furnace_ae2_on",
+      "y": 180
+    },
+    "facing=west,lit=true,rs2=false": {
+      "model": "naf:block/network_attached_furnace_ae2_on",
+      "y": 270
+    },
+    "facing=north,lit=false,rs2=true": {
+      "model": "naf:block/network_attached_furnace_rs"
+    },
+    "facing=east,lit=false,rs2=true": {
+      "model": "naf:block/network_attached_furnace_rs",
+      "y": 90
+    },
+    "facing=south,lit=false,rs2=true": {
+      "model": "naf:block/network_attached_furnace_rs",
+      "y": 180
+    },
+    "facing=west,lit=false,rs2=true": {
+      "model": "naf:block/network_attached_furnace_rs",
+      "y": 270
+    },
+    "facing=north,lit=true,rs2=true": {
+      "model": "naf:block/network_attached_furnace_rs_on"
+    },
+    "facing=east,lit=true,rs2=true": {
+      "model": "naf:block/network_attached_furnace_rs_on",
+      "y": 90
+    },
+    "facing=south,lit=true,rs2=true": {
+      "model": "naf:block/network_attached_furnace_rs_on",
+      "y": 180
+    },
+    "facing=west,lit=true,rs2=true": {
+      "model": "naf:block/network_attached_furnace_rs_on",
+      "y": 270
+    }
+  }
+}

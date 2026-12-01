@@ -27,8 +27,8 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 
 final class NafAe2 implements IInWorldGridNodeHost, IActionHost, ICraftingProvider {
-    // A vibration chamber can go up to 40 ticks between power injections by default.
-    private static final int IDLE_RESERVE_TICKS = 40;
+    // Hold one second of idle power so a slowly charging grid can still use its surplus.
+    private static final int IDLE_RESERVE_TICKS = 20;
 
     private final NafBlockEntity block;
     private final IActionSource actionSource = IActionSource.ofMachine(this);

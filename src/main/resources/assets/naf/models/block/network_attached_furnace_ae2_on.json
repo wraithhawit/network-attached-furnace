@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "top": "naf:block/ae2/naf_top",
+    "side": "naf:block/ae2/naf_side",
+    "front": "naf:block/ae2/naf_front_on"
+  }
+}

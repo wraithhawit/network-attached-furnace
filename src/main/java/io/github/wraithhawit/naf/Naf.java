@@ -99,10 +99,10 @@ public final class Naf {
                             }
                             var capacity = block.furnaces().capacity();
                             String status = String.format(Locale.ROOT,
-                                    "NAF %s | network=%s pause=%s demand=%.2f FE/t draw=%.2f FE/t throughput=%.3f items/s work=%d held_output=%d",
+                                    "NAF %s | network=%s pause=%s demand=%.2f FE/t draw=%.2f FE/t throughput=%.3f items/s work=%d held_output=%d rs2_tasks=%d rs2_serving=%d",
                                     pos.toShortString(), block.networkState(), block.pauseReason(),
                                     block.demandedPower(), block.suppliedPower(), capacity.workPerTick() / 10,
-                                    block.workItems(), block.heldOutput());
+                                    block.workItems(), block.heldOutput(), block.heldRs2Tasks(), block.servingRs2Tasks());
                             source.sendSuccess(() -> Component.literal(status), false);
                             return 1;
                         })))

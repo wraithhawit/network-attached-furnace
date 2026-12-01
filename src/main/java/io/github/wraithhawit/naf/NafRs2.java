@@ -7,9 +7,11 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 import com.mojang.logging.LogUtils;
 import com.refinedmods.refinedstorage.api.autocrafting.Pattern;
+import com.refinedmods.refinedstorage.api.autocrafting.PatternLayout;
 import com.refinedmods.refinedstorage.api.autocrafting.PatternType;
 import com.refinedmods.refinedstorage.api.autocrafting.task.ExternalPatternSinkKey;
 import com.refinedmods.refinedstorage.api.autocrafting.task.Task;
@@ -18,8 +20,11 @@ import com.refinedmods.refinedstorage.api.autocrafting.task.TaskImpl;
 import com.refinedmods.refinedstorage.api.autocrafting.task.TaskSnapshot;
 import com.refinedmods.refinedstorage.api.core.Action;
 import com.refinedmods.refinedstorage.api.network.autocrafting.ParentContainer;
+import com.refinedmods.refinedstorage.api.network.autocrafting.AutocraftingNetworkComponent;
 import com.refinedmods.refinedstorage.api.network.energy.EnergyNetworkComponent;
+import com.refinedmods.refinedstorage.api.network.impl.node.AbstractNetworkNode;
 import com.refinedmods.refinedstorage.api.network.impl.node.patternprovider.PatternProviderNetworkNode;
+import com.refinedmods.refinedstorage.api.network.node.GraphNetworkComponent;
 import com.refinedmods.refinedstorage.api.network.storage.StorageNetworkComponent;
 import com.refinedmods.refinedstorage.api.resource.ResourceAmount;
 import com.refinedmods.refinedstorage.api.storage.Actor;
@@ -215,9 +220,38 @@ final class NafRs2 {
         return hasTasks() || !undecoded.isEmpty();
     }
 
+    int heldTaskCount() {
+        return node.getTasks().size() + undecoded.size();
+    }
+
+    void cancelDispatchedTasks(Set<UUID> tasks, boolean breaking) {
+        var network = node.getNetwork();
+        for (UUID id : tasks) {
+            if (!breaking || node.getTasks().stream().noneMatch(task -> task.getId().id().equals(id))) {
+                NafRs2TaskTracking.requestCancellation(block.getLevel().getServer(), id);
+                if (network != null) {
+                    network.getComponent(AutocraftingNetworkComponent.class).cancel(new TaskId(id));
+                }
+            }
+        }
+    }
+
     double draw(double requested) {
-        return Math.min(requested, node.getNetwork().getComponent(EnergyNetworkComponent.class)
-                .extract((long) Math.ceil(requested)));
+        var network = node.getNetwork();
+        var energy = network.getComponent(EnergyNetworkComponent.class);
+        long surplus = energy.getStored();
+        // RS2 nodes charge in their own tick order. Leave a full tick of grid upkeep
+        // even when this NAF runs before the terminal, drives or another NAF.
+        for (var container : network.getComponent(GraphNetworkComponent.class).getContainers()) {
+            if (container.getNode() instanceof AbstractNetworkNode consumer) {
+                long idle = Math.max(0, consumer.getEnergyUsage());
+                if (surplus <= idle) {
+                    return 0;
+                }
+                surplus -= idle;
+            }
+        }
+        return Math.min(requested, energy.extract(Math.min(surplus, (long) Math.ceil(requested))));
     }
 
     NafBlockEntity.StorageAccess storageAccess() {
@@ -332,9 +366,11 @@ final class NafRs2 {
     private final class ProviderNode extends PatternProviderNetworkNode {
         private final Set<ParentContainer> parents = new HashSet<>();
         private Set<Pattern> patterns = Set.of();
+        private Set<PatternLayout> layouts = Set.of();
 
         ProviderNode() {
             super(1, 0);
+            setStepBehavior(this);
         }
 
         void setPatterns(Set<Pattern> newPatterns) {
@@ -347,6 +383,9 @@ final class NafRs2 {
                 }
             }
             patterns = newPatterns;
+            var newLayouts = new HashSet<PatternLayout>();
+            newPatterns.forEach(pattern -> newLayouts.add(pattern.layout()));
+            layouts = Set.copyOf(newLayouts);
         }
 
         @Override
@@ -402,14 +441,53 @@ final class NafRs2 {
         }
 
         @Override
+        public int getSteps(Pattern pattern) {
+            var network = getNetwork();
+            if (network == null || pattern.layout().type() != PatternType.EXTERNAL) {
+                return 1;
+            }
+            var sinks = network.getComponent(AutocraftingNetworkComponent.class)
+                    .getSinksByPatternLayout(pattern.layout());
+            long steps = 0;
+            for (var sink : sinks) {
+                if (sink instanceof ProviderNode provider) {
+                    steps += provider.freeSteps(pattern.layout());
+                } else {
+                    steps++;
+                }
+            }
+            // RS2 still needs to step a pattern to observe outputs and completion.
+            return (int) Math.clamp(steps, 1, NafBlockEntity.MAX_ITERATION_INPUTS);
+        }
+
+        private int freeSteps(PatternLayout layout) {
+            if (!layouts.contains(layout) || !isActive() || !block.canAccept(NafNetwork.RS2)) {
+                return 0;
+            }
+            int shortest = Integer.MAX_VALUE;
+            long inputs = 0;
+            for (var ingredient : layout.ingredients()) {
+                inputs += ingredient.amount();
+                for (var resource : ingredient.inputs()) {
+                    if (resource instanceof ItemResource item) {
+                        shortest = Math.min(shortest, block.recipeTicks(item.toItemStack()));
+                    }
+                }
+            }
+            int free = block.freeAutocraftCapacity(NafNetwork.RS2, shortest);
+            return inputs > 0 ? (int) Math.ceilDiv(free, inputs) : 0;
+        }
+
+        @Override
         public Result accept(Pattern pattern, Collection<ResourceAmount> resources, Action action) {
-            if (!patterns.contains(pattern) || !block.canAccept(NafNetwork.RS2)) {
+            if (!layouts.contains(pattern.layout()) || !block.canAccept(NafNetwork.RS2)) {
                 return Result.REJECTED;
             }
             var inputs = resources.stream().map(entry -> entry.resource() instanceof ItemResource item
                     ? new NafBlockEntity.CountedInput(item.toItemStack(), entry.amount())
                     : new NafBlockEntity.CountedInput(ItemStack.EMPTY, entry.amount())).toList();
-            return block.accept(NafNetwork.RS2, inputs, action == Action.EXECUTE) ? Result.ACCEPTED : Result.REJECTED;
+            return block.accept(NafNetwork.RS2, inputs, action == Action.EXECUTE, NafRs2TaskTracking.currentTask())
+                    ? Result.ACCEPTED : Result.REJECTED;
         }
     }
 

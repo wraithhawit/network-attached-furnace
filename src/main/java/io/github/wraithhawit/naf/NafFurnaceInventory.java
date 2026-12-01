@@ -52,20 +52,17 @@ final class NafFurnaceInventory extends ItemStackHandler {
         onChange.run();
     }
 
-    boolean insertOne(ItemStack stack) {
-        ItemStack item = stack.copyWithCount(1);
-        for (int slot = 0; slot < getSlots(); slot++) {
-            if (ItemStack.isSameItemSameComponents(getStackInSlot(slot), item)
-                    && insertItem(slot, item, false).isEmpty()) {
-                return true;
+    ItemStack insertStack(ItemStack stack) {
+        // Keep the caller's stack separate from any full stack the handler takes by reference.
+        ItemStack remaining = stack.copy();
+        for (int pass = 0; pass < 2 && !remaining.isEmpty(); pass++) {
+            for (int slot = 0; slot < getSlots() && !remaining.isEmpty(); slot++) {
+                if (getStackInSlot(slot).isEmpty() == (pass == 1)) {
+                    remaining = insertItem(slot, remaining, false);
+                }
             }
         }
-        for (int slot = 0; slot < getSlots(); slot++) {
-            if (getStackInSlot(slot).isEmpty() && insertItem(slot, item, false).isEmpty()) {
-                return true;
-            }
-        }
-        return false;
+        return remaining;
     }
 
     ItemStack extractOne() {

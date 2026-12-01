@@ -102,9 +102,9 @@ Values come from Mystical Agriculture's own tier multipliers: a base of 200 tick
 - It has a small fixed upkeep like other devices, and draws smelting power **on demand** for whatever is actually smelting. Idle or paused, it draws no smelting power.
 - Smelting advances in proportion to the power drawn. With no smelting power available, progress pauses.
 - Partial smelting progress is kept through power loss, server restarts and chunk unloads.
-- On AE2, NAF leaves up to 40 ticks of idle energy for devices and channels between bursts of generation. On small grids, the reserve shrinks to leave room for smelting when the buffer is full. NAFs on the same grid each check the remaining power before drawing. Power is converted at the network's FE ratio. In ATM10 that's 2 FE = 1 AE.
+- On AE2, NAF leaves up to 20 ticks of idle energy for devices and channels between bursts of generation. Each NAF checks the energy available before drawing, so several NAFs share the same reserve. On small grids the reserve shrinks to leave room for smelting when the buffer is full. In ATM10, 2 FE = 1 AE.
 
-> **RS2 power limits.** NAF draws up to what RS2 can supply. With 240 FE/t of input and a drained controller buffer, the ATM10 alpha 6 test observed about 201 FE/t of NAF draw. The grid stayed usable and the job completed at reduced speed. Behaviour with less supply is still open. The Status tab shows demand and actual draw.
+- On RS2, NAF leaves one tick of energy for the connected nodes' upkeep. Each NAF draws from the controller energy above that reserve. Several NAFs on the same grid share the reserve and the available surplus.
 
 ## 4. Patterns
 
@@ -145,7 +145,7 @@ All modes allow different recipes to run in parallel from one shared capacity po
 
 **The constraint:** neither AE2 nor RS2 lets a machine take a variable-size batch in a single handoff. Both deliver work one pattern iteration at a time, and the network decides how many iterations arrive per tick. On AE2, a crafting CPU delivers at most (co-processors + 1) per tick. **The chosen approach** has two steps:
 
-- **Now: public APIs only.** Everything delivered to a NAF during one server tick is merged into **one engine batch**, whatever its size. The patterns players insert decide how big each delivery is. Handoff speed is set by the network: CPU co-processors on AE2; on RS2, the NAF sets its own pace from its installed capacity.
+- **Now: public dispatch APIs.** The NAF merges compatible deliveries into one engine batch. AE2 CPU co-processors set handoff speed. On RS2, the task uses free capacity across NAFs offering the same pattern layout to set its step count. The network still sends each pattern iteration separately.
 - **Later: an optional fast-path module.** Hooks (mixins) into AE2's crafting CPU, AdvancedAE's Quantum Computer and RS2's task stepping hand the NAF *all* pending iterations in one call. Because these hooks rely on internal code, the module **turns itself on only when it detects the exact AE2, AdvancedAE and RS2 versions it was built for**, and there's no config switch. On any other version, the NAF falls back to the public-API path.
 
 ## 8. Interruptions and item safety
@@ -158,7 +158,8 @@ The rule throughout: **items are never voided and never duplicated.**
 - **Breaking the block** follows each network's normal behaviour when a crafting device is removed, but nothing the NAF holds is lost. It never waits for active work to finish.
   - Furnaces and patterns drop as items.
   - Ingredients and finished results the NAF had accepted are recovered exactly once.
-  - **On RS2**, the NAF's crafting tasks are cancelled and the ingredients they were holding go back to the network. If the network can't take them, they drop as items. *Why this extra step:* RS2's own code appears to discard a removed device's task ingredients, which would break the no-loss rule.
+  - **On RS2**, breaking a NAF cancels its own tasks and requests cancellation of any shared task for which it still holds work. Locally held task ingredients return to the network or drop. A shared task's owner returns its undispatched ingredients through normal RS2 cancellation. Surviving NAFs finish and deliver items they already hold.
+  - RS2 2.0.9 task stepping supplies the task ID for each new handoff. Legacy in-flight batches without an ID still resume normally. A task stranded by breaking a NAF that holds one of those legacy batches can be cancelled in the RS2 monitor.
 
 ## 9. Interface and settings
 

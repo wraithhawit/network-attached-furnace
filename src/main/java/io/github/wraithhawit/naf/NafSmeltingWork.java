@@ -3,9 +3,13 @@ package io.github.wraithhawit.naf;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.OptionalInt;
+import java.util.Set;
+import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.DoubleUnaryOperator;
+import java.util.stream.Collectors;
 
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -38,13 +42,22 @@ final class NafSmeltingWork {
     }
 
     void enqueue(ItemStack input, ItemStack result, int duration, int count, boolean stock) {
+        enqueue(input, result, duration, count, stock, null);
+    }
+
+    void enqueue(ItemStack input, ItemStack result, int duration, int count, boolean stock, UUID rs2Task) {
         for (Batch batch : batches) {
-            if (batch.stock == stock && batch.canMerge(input, result, duration)) {
+            if (batch.stock == stock && Objects.equals(batch.rs2Task, rs2Task)
+                    && batch.canMerge(input, result, duration)) {
                 batch.inputsRemaining += count;
                 return;
             }
         }
-        batches.add(new Batch(input, result, duration, 0, count, 0, stock));
+        batches.add(new Batch(input, result, duration, 0, count, 0, stock, rs2Task));
+    }
+
+    Set<UUID> rs2Tasks() {
+        return batches.stream().map(batch -> batch.rs2Task).filter(Objects::nonNull).collect(Collectors.toSet());
     }
 
     boolean tick(double perItemLimit, double workLimit, NafSettings.Scheduler scheduler,
@@ -175,6 +188,9 @@ final class NafSmeltingWork {
             saved.putInt("inputs_remaining", batch.inputsRemaining);
             saved.putInt("pending_output", batch.pendingOutput);
             saved.putBoolean("stock", batch.stock);
+            if (batch.rs2Task != null) {
+                saved.putUUID("rs2_task", batch.rs2Task);
+            }
             savedBatches.add(saved);
         }
         tag.put(BATCHES_TAG, savedBatches);
@@ -200,7 +216,8 @@ final class NafSmeltingWork {
                 ? tag.getInt("pending_output") : input.isEmpty() ? result.getCount() : 0;
         if (!result.isEmpty() && ((!input.isEmpty() && inputsRemaining > 0) || pendingOutput > 0)) {
             batches.add(new Batch(input, result, tag.getInt("duration"), tag.getDouble("progress"),
-                    inputsRemaining, pendingOutput, tag.getBoolean("stock")));
+                    inputsRemaining, pendingOutput, tag.getBoolean("stock"),
+                    tag.hasUUID("rs2_task") ? tag.getUUID("rs2_task") : null));
         }
     }
 
@@ -214,11 +231,13 @@ final class NafSmeltingWork {
         private final ItemStack result;
         private final int duration;
         private final boolean stock;
+        private final UUID rs2Task;
         private double progress;
         private int inputsRemaining;
         private int pendingOutput;
 
-        Batch(ItemStack input, ItemStack result, int duration, double progress, int inputsRemaining, int pendingOutput, boolean stock) {
+        Batch(ItemStack input, ItemStack result, int duration, double progress, int inputsRemaining,
+                int pendingOutput, boolean stock, UUID rs2Task) {
             this.input = input;
             this.result = result;
             this.duration = Math.max(1, duration);
@@ -226,6 +245,7 @@ final class NafSmeltingWork {
             this.inputsRemaining = inputsRemaining;
             this.pendingOutput = pendingOutput;
             this.stock = stock;
+            this.rs2Task = rs2Task;
         }
 
         boolean isSmelting() {
