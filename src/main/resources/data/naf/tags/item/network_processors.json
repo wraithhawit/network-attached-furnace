@@ -1,0 +1,6 @@
+{
+  "values": [
+    { "id": "ae2:engineering_processor", "required": false },
+    { "id": "refinedstorage:advanced_processor", "required": false }
+  ]
+}

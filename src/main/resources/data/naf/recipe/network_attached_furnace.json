@@ -1,0 +1,24 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:not",
+      "value": {
+        "type": "neoforge:tag_empty",
+        "tag": "naf:network_processors"
+      }
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "NPN",
+    "PFP",
+    "NPN"
+  ],
+  "key": {
+    "N": { "item": "minecraft:netherite_block" },
+    "P": { "tag": "naf:network_processors" },
+    "F": { "item": "minecraft:furnace" }
+  },
+  "result": { "id": "naf:network_attached_furnace", "count": 1 }
+}

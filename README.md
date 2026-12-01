@@ -7,10 +7,11 @@ Network-powered smelting for Minecraft 1.21.1 and NeoForge. Install up to 576 fu
 ## Use
 
 1. Build with Java 21 and `./gradlew build`. Install the latest NAF JAR from `build/libs/` on the client and server.
-2. Place the NAF and connect it to a powered AE2 or RS2 network. AE2 needs a free channel. Connecting both networks pauses the NAF and shows a conflict in the Status tab.
-3. Use the block to open its menu. Add furnaces in the **Furnaces** tab and encoded smelting patterns in **Patterns**. Shift-click or right-click with a furnace stack to install as many as fit. Right-click with a pattern to install one. Sneak-use with an empty hand removes an installed pattern or furnace.
-4. Request an item through the network. For automatic refills, select an installed pattern in **Stock** and set a minimum and a target. A minimum of zero disables refills. Pattern automation exposes the first page to hoppers and pipes.
-5. Use the side buttons to change scheduler and redstone mode. The **Status** tab shows the selected network, in-flight items, estimated throughput at full power, and current energy demand and draw.
+2. Craft a NAF with a furnace in the center, a netherite block in each corner, and a processor in each of the four remaining slots. Each slot accepts an AE2 Engineering Processor or an RS2 Advanced Processor.
+3. Place the NAF and connect it to a powered AE2 or RS2 network. AE2 needs a free channel. Connecting both networks pauses the NAF and shows a conflict in the Status tab.
+4. Use the block to open its menu. Add furnaces in the **Furnaces** tab and encoded smelting patterns in **Patterns**. Shift-click or right-click with a furnace stack to install as many as fit. Right-click with a pattern to install one. Sneak-use with an empty hand removes an installed pattern or furnace.
+5. Request an item through the network. For automatic refills, select an installed pattern in **Stock** and set a minimum and a target. A minimum of zero disables refills. Pattern automation exposes the first page to hoppers and pipes.
+6. Use the side buttons to change scheduler and redstone mode. The **Status** tab shows the selected network, in-flight items, estimated throughput at full power, and current energy demand and draw.
 
 Each NAF relays connections within a network family. A cable from the other family can put several NAFs along a chain into conflict. Check Status on each affected block.
 
